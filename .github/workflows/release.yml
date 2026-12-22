@@ -1,0 +1,67 @@
+name: Publish desktop apps
+on:
+  push:
+    tags:
+      - 'publish-v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Match the requested release to the desktop version
+        run: |
+          version="v$(node -p 'require("./electron/package.json").version')"
+          test "$GITHUB_REF_NAME" = "publish-$version"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Install locked build dependencies
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --prefix electron --ignore-scripts --no-audit --no-fund
+      - name: Test and package both platforms
+        run: |
+          npm test
+          npm run build
+          npm run test:packages
+          codesign --verify --strict --deep release/ZeroClave.app
+          cd release
+          shasum -a 256 ZeroClave-Windows-x64.zip ZeroClave-macOS-arm64.zip > SHA256SUMS.txt
+          shasum -a 256 -c SHA256SUMS.txt
+      - name: Publish ZIPs, checksums and screenshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "ZeroClave $VERSION" --notes-file docs/release.md \
+            release/ZeroClave-Windows-x64.zip release/ZeroClave-macOS-arm64.zip \
+            release/SHA256SUMS.txt docs/images/redaction.png docs/images/restore.png
+          gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json assets,url > "$RUNNER_TEMP/release.json"
+          node <<'JS'
+          const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const {createHash} = require('node:crypto');
+          const published = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + '/release.json'));
+          for (const filename of ['ZeroClave-Windows-x64.zip','ZeroClave-macOS-arm64.zip',
+                                  'SHA256SUMS.txt','redaction.png','restore.png']) {
+            const local = (filename.endsWith('.png') ? 'docs/images/' : 'release/') + filename;
+            const asset = published.assets.find(asset => asset.name === filename);
+            assert(asset && asset.size === fs.statSync(local).size, filename);
+            if (asset.digest) assert.equal(asset.digest, 'sha256:' + createHash('sha256').update(fs.readFileSync(local)).digest('hex'));
+            console.log(filename, asset.size);
+          }
+          console.log(published.url);
+          JS

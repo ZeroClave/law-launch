@@ -58,3 +58,7 @@ npm run test:packages
 | `npm run build:web` | 生成独立的联网与离线 HTML |
 
 参阅[浏览器版本与可选白名单服务](docs/web.md)。桌面版入口位于 [electron/main.cjs](electron/main.cjs)，检测协议位于 [src/detector.js](src/detector.js)，文档解析依赖及许可声明随 [src/vendor.js](src/vendor.js) 提供。
+
+## 发布桌面包
+
+维护者确认 `electron/package.json` 中的版本号后，可在已验收的提交上推送对应的 `publish-vX.Y.Z` 标签。[发布工作流](.github/workflows/release.yml) 会运行测试、构建两个平台的 ZIP，生成 SHA-256 校验文件，并将它们与两张效果图发布到对应的 `vX.Y.Z` 版本。普通分支推送不会触发发布。重新构建时，打包时间和临时签名可能变化，请以同一 Release 附带的校验文件为准。
