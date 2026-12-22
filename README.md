@@ -66,3 +66,7 @@ npm run test:packages
 首页链接指向 `downloads` 分支中使用 Git LFS 存储的本机验证包。下载者使用网页下载时无需安装 Git LFS。维护者检出这一分支时需要 Git LFS。
 
 维护者确认 `electron/package.json` 中的版本号后，可在已验收的提交上推送对应的 `publish-vX.Y.Z` 标签。[发布工作流](.github/workflows/release.yml) 会运行测试、构建两个平台的 ZIP，生成 SHA-256 校验文件，并将它们与两张效果图发布到对应的 `vX.Y.Z` 版本。普通分支推送不会触发发布。重新构建时，打包时间和临时签名可能变化，请以同一 Release 附带的校验文件为准。
+
+如需将当前下载目录中已验证的 v1.0.0 原包发布为 Release，可以在默认分支手动运行「Publish desktop apps」，或推送 `publish-ready-v1.0.0` 标签。此路径固定读取下载分支的 `bad7666` 提交。后续版本应先更新该提交引用。工作流会核对压缩包完整性，创建或续传同名草稿，验证五个附件的大小和 SHA-256 后再发布。已发布的附件不会被覆盖。
+
+也可在有 GitHub Release 写入权限且已登录 GitHub CLI 的开发机上执行 `node scripts/publish.cjs`。运行前请核对当前提交与本地 `release/` 中的两个 ZIP、SHA256SUMS.txt 对应。执行 `node tests/publish.cjs` 可在本机模拟发布和续传，不访问 GitHub。
