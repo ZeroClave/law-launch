@@ -1,0 +1,21 @@
+.mac-app .mast { -webkit-app-region:drag }
+.mac-app .mast button { -webkit-app-region:no-drag }
+.mac-app .bar { width:100%; padding:0 max(4%, 50% - 600px) 0 max(110px, 50% - 600px); gap:16px }
+.mac-app .word {width:112px}
+.mac-app .brand-mark {width:33px}
+.mac-app h1 {font-size:16px}
+.verification {font-variant-numeric:tabular-nums}
+#verification:not([hidden]) ~ #maskView .panel {height:clamp(335px,calc(100dvh - 341px),740px)}
+@media(max-height:785px) {
+  .workbar {margin:15px 0 12px}
+  .panel>header {height:56px}
+  .panel>footer {height:67px}
+  #maskView .panel {height:clamp(370px,calc(100dvh - 274px),720px)}
+  #verification:not([hidden]) ~ #maskView .panel {height:clamp(314px,calc(100dvh - 318px),700px)}
+  #restoreView .panel {height:clamp(370px,calc(100dvh - 228px),720px)}
+  aside {margin-top:13px}
+}
+@media(max-width:950px) {
+  .mac-app .bar {padding-right:20px}
+  .mac-app h1 {font-size:15px;padding-left:12px;margin-left:12px}
+}

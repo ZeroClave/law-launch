@@ -1,0 +1,18 @@
+{
+  "name": "zeroclave-redactor",
+  "productName": "ZeroClave",
+  "version": "1.0.0",
+  "description": "ZeroClave 文本脱敏与还原",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "stage": "node package.cjs --stage",
+    "package": "node package.cjs",
+    "test": "node ../tests/electron-unit.cjs"
+  },
+  "devDependencies": {
+    "@electron/asar": "4.3.4",
+    "@electron/packager": "20.3.1",
+    "electron": "45.8.2"
+  }
+}

@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary
+*.zip binary
+src/vendor.js -diff -whitespace linguist-vendored

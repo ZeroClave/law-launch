@@ -1,0 +1,82 @@
+const assert = require('node:assert/strict');
+const {launchPage} = require('./browser.cjs');
+
+(async () => {
+  const session = await launchPage({https:process.argv.includes('--https')});
+  try {
+    const context = await session.newContext({viewport:{width:1010,height:740}});
+    const page = await context.newPage();
+    const issues = [];
+    page.on('pageerror', e=>issues.push(e.message));
+    page.setDefaultTimeout(4500);
+    const byId = id => page.locator('#'+id);
+    const click = async id => {
+      await byId(id).click();
+      if (id === 'mask' || id === 'confirmClear') {
+        await page.waitForFunction(() => document.querySelector('#maskView').getAttribute('aria-busy') !== 'true');
+      }
+    };
+    await page.goto(session.entry);
+    await click('sample');
+    await click('mask');
+    assert.match(await byId('maskStatus').textContent(), /7 处/);
+    await click('showMap');
+    assert.equal(await page.locator('#mapRows tr').count(), 6);
+    await page.keyboard.press('Escape');
+    await click('newTask');
+    await click('confirmClear');
+    const material = '项目：青藤计划，联系人：王明。\n电话：13900000000。';
+    await byId('source').fill(material);
+    await byId('source').evaluate(input=>{input.focus(); input.setSelectionRange(3,7);});
+    await click('fromSelection');
+    assert.equal(await byId('term').inputValue(),'青藤计划');
+    await click('saveTerm');
+    await click('mask');
+    assert.match(await byId('masked').textContent(),/自定义/);
+    const prior = await byId('masked').textContent();
+    await byId('source').fill('委托人：林志国。');
+    assert(await byId('copyMasked').isDisabled());
+    await click('toRestore');
+    await byId('reply').fill(prior);
+    await click('restore');
+    assert.equal(await byId('restored').textContent(),material);
+    await click('toMask');
+    await click('mask');
+    await page.keyboard.press('Escape');
+    await click('toRestore');
+    assert.equal(await byId('restored').textContent(),material);
+    await click('toMask');
+    await click('mask');
+    await click('confirmClear');
+    const next = await byId('masked').textContent();
+    await click('toRestore');
+    assert.equal(await byId('reply').inputValue(),'');
+    await byId('reply').fill(prior+'\n'+next);
+    await click('restore');
+    assert.equal(await byId('restored').textContent(),prior+'\n委托人：林志国。');
+    assert.equal(await page.locator('mark.unknown').count(),3);
+    assert.match(await byId('alertText').textContent(),/未匹配/);
+    await byId('reply').fill('答'.repeat(200001));
+    assert(await byId('restore').isDisabled());
+    assert.match(await byId('alertText').textContent(),/超过/);
+    await click('toMask');
+    await byId('source').fill('字'.repeat(50001));
+    assert.equal((await byId('source').inputValue()).length,50001);
+    assert(await byId('mask').isDisabled());
+    assert.match(await byId('alertText').textContent(),/超过/);
+    await page.reload();
+    assert.equal(await byId('source').inputValue(),'');
+    assert.equal(await byId('reply').inputValue(),'');
+    assert.equal(await byId('termCount').textContent(),'0');
+    assert(await byId('showMap').isDisabled());
+    await click('openRules');
+    await page.locator('#ruleList input[value="姓名"]').uncheck();
+    await click('saveRules');
+    await byId('source').fill('委托人：张三。');
+    await click('mask');
+    assert.match(await byId('alertText').textContent(),/未命中/);
+    assert(await byId('copyMasked').isDisabled());
+    assert.deepEqual(issues,[]);
+    console.log('PASS · 选词、映射、取消与覆盖、未知标记、超限、刷新清空、规则配置');
+  } finally { await session.close(); }
+})().catch(err=>{console.error(err); process.exitCode=1;});
