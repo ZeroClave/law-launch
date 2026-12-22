@@ -28,7 +28,7 @@ jobs:
           if [[ "$GITHUB_REF_NAME" = "publish-$version" ]]; then
             echo 'ready=false' >> "$GITHUB_OUTPUT"
           else
-            [[ "$GITHUB_REF_NAME" = "publish-ready-$version" || "$GITHUB_EVENT_NAME" = workflow_dispatch ]]
+            [[ "$GITHUB_REF_NAME" = "publish-ready-$version" || "$GITHUB_REF_NAME" = "publish-ready-$version-retry."* || "$GITHUB_EVENT_NAME" = workflow_dispatch ]]
             echo 'ready=true' >> "$GITHUB_OUTPUT"
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"

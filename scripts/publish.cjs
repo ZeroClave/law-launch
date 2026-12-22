@@ -19,40 +19,50 @@ function publish(target, gh) {
   }));
   const checksums = expected.slice(0,2).map(a => a.hash.slice(7)+'  '+a.name+'\n').join('');
   assert.equal(fs.readFileSync(files[2], 'utf8'), checksums, 'ZIP checksum mismatch');
-  function lookup() {
-    const ids = gh('api', api, '--paginate', '--jq', '.[] | select(.tag_name=="'+version+'") | .id').trim();
-    if (!ids) return null;
-    assert.match(ids, /^\d+$/, 'Multiple releases found for this version');
-    const release = JSON.parse(gh('api', api+'/'+ids));
-    assert.equal(release.tag_name,version);
-    return release;
+  // A draft may have no Git tag yet. Keep its numeric ID through the whole run.
+  const request = (...args) => JSON.parse(gh('api',...args));
+  const matches = request(api+'?per_page=100','--paginate','--slurp')
+    .flat().filter(item => item.tag_name===version);
+  assert(matches.length<=1,'Multiple releases found for this version');
+  let release = matches[0] || request(api,'--method','POST','-f','tag_name='+version,
+    '-f','name=ZeroClave '+version,'-f','target_commitish='+target,
+    '-F','draft=true','-F','body=@docs/release.md');
+  const id = release.id;
+  assert(Number.isSafeInteger(id) && id>0);
+  const resource = api+'/'+id;
+  function readRelease() {
+    const item=request(resource);
+    assert(item.id===id && item.tag_name===version && !item.prerelease, 'Unexpected release');
+    return item;
   }
   function inspect(release, partial) {
     assert(release && !release.prerelease, 'Expected a stable release');
     const missing = [];
     for (const a of expected) {
       const asset = release.assets.find(item => item.name === a.name);
-      if (partial && !asset) { missing.push(a.file); continue; }
+      if (partial && !asset) { missing.push(a); continue; }
       assert(asset && asset.state === 'uploaded' && asset.size === a.size, 'Missing or incomplete '+a.name);
       assert.equal(asset.digest,a.hash,'Digest mismatch for '+a.name);
     }
     return missing;
   }
-  let release = lookup();
-  if (!release) {
-    gh('release','create',version,'--repo',repo,'--draft','--target',target,
-      '--title','ZeroClave '+version,'--notes-file','docs/release.md');
-    release = lookup();
-  }
-  assert(release,'Draft unavailable');
+  release=readRelease();
   if (release.draft) {
-    const missing = inspect(release,true);
-    if (missing.length) gh('release','upload',version,'--repo',repo,...missing);
-    const draft = lookup();
-    assert(draft?.draft && draft.id === release.id, 'Draft changed');
+    for (const asset of inspect(release,true)) {
+      const mime = asset.name.endsWith('.zip') ? 'application/zip' :
+        asset.name.endsWith('.png') ? 'image/png' : 'text/plain';
+      const url='https://uploads.github.com/'+resource+'/assets?name='+encodeURIComponent(asset.name);
+      const saved=request(url,'--method','POST','-H','Content-Type: '+mime,'--input',asset.file);
+      assert(saved.name===asset.name && saved.state==='uploaded' && saved.size===asset.size);
+      assert.equal(saved.digest,asset.hash,'Upload digest mismatch for '+asset.name);
+      console.log('Uploaded',asset.name);
+    }
+    const draft=readRelease();
+    assert(draft.draft, 'Draft changed');
     inspect(draft,false);
-    gh('release','edit',version,'--repo',repo,'--draft=false','--latest');
-    release = lookup();
+    request(resource,'--method','PATCH','-f','target_commitish='+target,
+      '-F','draft=false','-f','make_latest=true');
+    release=readRelease();
   }
   assert(release?.published_at && !release.draft, 'Release is not published');
   inspect(release,false);
