@@ -1,0 +1,49 @@
+name: Record release status
+on:
+  workflow_run:
+    workflows: ['Publish desktop apps']
+    types: [completed]
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-status.yml']
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: record-release-status
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Record release metadata in the downloads branch for SSH verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          version="v$(gh api "$repo/contents/electron/package.json?ref=main" --jq .content | base64 -d | jq -r .version)"
+          gh api "$repo/actions/workflows/release.yml/runs?per_page=1" \
+            --jq '.workflow_runs[0] | {id,head_sha,html_url,status,conclusion}' > run.json
+          id="$(jq -r '.id // empty' run.json)"
+          echo '[]' > failed.json
+          if [[ -n "$id" ]]; then
+            gh api "$repo/actions/runs/$id/jobs" \
+              --jq '[.jobs[].steps[]? | select(.conclusion == "failure") | .name]' > failed.json
+          fi
+          gh api "$repo/releases?per_page=100" | jq --arg version "$version" '
+            [.[] | select(.tag_name == $version) |
+              {tag_name,html_url,draft,prerelease,published_at,
+               assets:[.assets[] | {name,size,state,digest}]}] | first' > release.json
+          jq -n --arg version "$version" --slurpfile run run.json --slurpfile failed failed.json --slurpfile release release.json \
+            '{version:$version,checked_at:(now|todate),run:$run[0],failed_steps:$failed[0],release:$release[0]}' > status.json
+          file="$repo/contents/release-status.json"
+          previous="$(gh api "$repo/contents?ref=downloads" --jq '.[] | select(.name == "release-status.json") | .sha')"
+          args=(-f branch=downloads)
+          if [[ -n "$previous" ]]; then args+=(-f "sha=$previous"); fi
+          gh api --method PUT "$file" -f "message=Report $version publication status" \
+            -f "content=$(base64 < status.json | tr -d '[:space:]')" "${args[@]}" --silent

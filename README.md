@@ -70,3 +70,5 @@ npm run test:packages
 如需将当前下载目录中已验证的 v1.0.0 原包发布为 Release，可以在默认分支手动运行「Publish desktop apps」，或推送 `publish-ready-v1.0.0` 标签。此路径固定读取下载分支的 `bad7666` 提交。后续版本应先更新该提交引用。工作流会核对压缩包完整性，创建或续传同名草稿，验证五个附件的大小和 SHA-256 后再发布。已发布的附件不会被覆盖。
 
 也可在有 GitHub Release 写入权限且已登录 GitHub CLI 的开发机上执行 `node scripts/publish.cjs`。运行前请核对当前提交与本地 `release/` 中的两个 ZIP、SHA256SUMS.txt 对应。执行 `node tests/publish.cjs` 可在本机模拟发布和续传，不访问 GitHub。
+
+仅使用 SSH 时，可以运行 `git fetch origin downloads` 和 `git show origin/downloads:release-status.json`。状态文件由独立工作流在桌面发布流程结束后生成。核对 `checked_at`、`published_at`、`draft` 和附件列表，避免将发布请求标签误作发布成功的证明。
