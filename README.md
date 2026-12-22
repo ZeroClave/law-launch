@@ -2,7 +2,7 @@
 
 在桌面应用中粘贴案情或导入 Word、PDF，让 ZeroClave 识别敏感信息。复核替换结果后，把带占位符的文字交给 AI，再将回答粘贴回来，还原当事人姓名、机构等信息。
 
-[下载 Windows x64 版](https://github.com/ZeroClave/law-launch/releases/latest/download/ZeroClave-Windows-x64.zip) · [下载 macOS Apple 芯片版](https://github.com/ZeroClave/law-launch/releases/latest/download/ZeroClave-macOS-arm64.zip) · [全部版本与校验文件](https://github.com/ZeroClave/law-launch/releases)
+**v1.0.0**　[下载 Windows x64 版](https://github.com/ZeroClave/law-launch/raw/refs/heads/downloads/v1.0.0/ZeroClave-Windows-x64.zip) · [下载 macOS Apple 芯片版](https://github.com/ZeroClave/law-launch/raw/refs/heads/downloads/v1.0.0/ZeroClave-macOS-arm64.zip) · [SHA-256 校验文件](https://github.com/ZeroClave/law-launch/blob/downloads/v1.0.0/SHA256SUMS.txt)
 
 > **请先使用虚构示例。** 点击「开始脱敏」会通过 HTTPS 将预览框中的**完整明文**发送到 ZeroClave 公开检测接口。请在确认有权送检后再处理真实材料。桌面版暂未接入律所专用 IP 白名单。
 
@@ -12,6 +12,8 @@
 | --- | --- |
 | Windows x64 | 将 ZIP **全部解压**，进入 `ZeroClave-win32-x64` 文件夹，双击 **ZeroClave.exe**。保留同目录的 DLL、resources 和 locales 等文件。 |
 | macOS · Apple 芯片 | 解压 ZIP，打开 **ZeroClave.app**。 |
+
+如果直接下载没有开始，请打开[下载目录](https://github.com/ZeroClave/law-launch/tree/downloads/v1.0.0)，选择对应的 ZIP 文件并点击下载。GitHub 首页的「Code → Download ZIP」提供源码。
 
 无需另装 Node.js，无需启动本机 HTTP 服务。Windows 包未签名，Mac 包只做了本地临时签名，未经公证。如遇系统拦截，请交由单位 IT 核验。Windows 版已在构建机检查程序、运行库和资源，仍需在实际 Windows 环境试用。
 
@@ -60,5 +62,7 @@ npm run test:packages
 参阅[浏览器版本与可选白名单服务](docs/web.md)。桌面版入口位于 [electron/main.cjs](electron/main.cjs)，检测协议位于 [src/detector.js](src/detector.js)，文档解析依赖及许可声明随 [src/vendor.js](src/vendor.js) 提供。
 
 ## 发布桌面包
+
+首页链接指向 `downloads` 分支中使用 Git LFS 存储的本机验证包。下载者使用网页下载时无需安装 Git LFS。维护者检出这一分支时需要 Git LFS。
 
 维护者确认 `electron/package.json` 中的版本号后，可在已验收的提交上推送对应的 `publish-vX.Y.Z` 标签。[发布工作流](.github/workflows/release.yml) 会运行测试、构建两个平台的 ZIP，生成 SHA-256 校验文件，并将它们与两张效果图发布到对应的 `vX.Y.Z` 版本。普通分支推送不会触发发布。重新构建时，打包时间和临时签名可能变化，请以同一 Release 附带的校验文件为准。
