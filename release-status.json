@@ -1,0 +1,22 @@
+{
+  "version": "v1.0.0",
+  "checked_at": "2026-12-22T13:45:38Z",
+  "run": {
+    "conclusion": "failure",
+    "head_sha": "4d28ab0b0642eea8979c3fd8c4d9ee985578126f",
+    "html_url": "https://github.com/ZeroClave/law-launch/actions/runs/51072433924",
+    "id": 51072433924,
+    "status": "completed"
+  },
+  "failed_steps": [
+    "Verify all five assets before publishing the draft"
+  ],
+  "release": {
+    "tag_name": "v1.0.0",
+    "html_url": "https://github.com/ZeroClave/law-launch/releases/tag/untagged-2f703bd3d16b33f8b1c9",
+    "draft": true,
+    "prerelease": false,
+    "published_at": null,
+    "assets": []
+  }
+}
