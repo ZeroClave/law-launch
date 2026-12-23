@@ -5,7 +5,6 @@ v1.1.0 支持在同一个任务里分别处理提示词和多份文档。同一�
 | 版本 | Windows x64 | macOS · Apple 芯片 | SHA-256 |
 | --- | --- | --- | --- |
 | **v1.1.0** | [Windows ZIP](https://github.com/ZeroClave/law-launch/raw/refs/heads/downloads/v1.1.0/ZeroClave-Windows-x64.zip) | [Mac ZIP](https://github.com/ZeroClave/law-launch/raw/refs/heads/downloads/v1.1.0/ZeroClave-macOS-arm64.zip) | [校验值](v1.1.0/SHA256SUMS.txt) |
-| v1.0.0 | [Windows ZIP](https://github.com/ZeroClave/law-launch/raw/refs/heads/downloads/v1.0.0/ZeroClave-Windows-x64.zip) | [Mac ZIP](https://github.com/ZeroClave/law-launch/raw/refs/heads/downloads/v1.0.0/ZeroClave-macOS-arm64.zip) | [校验值](v1.0.0/SHA256SUMS.txt) |
 
 - **Windows**　全部解压，在 `ZeroClave-win32-x64` 中双击 `ZeroClave.exe`，请保留同目录下的其他文件。
 - **Mac**　解压后打开 `ZeroClave.app`。
