@@ -53,5 +53,10 @@
         "digest": "sha256:e89ca97e35395c302ea7344aaee7c2f6ba2240dbcc180e74b1c4f7f2b267f4e4"
       }
     ]
-  }
+  },
+  "published_versions": [
+    "v1.1.0"
+  ],
+  "latest": "v1.1.0",
+  "releases_checked_at": "2026-12-23T03:34:28Z"
 }
