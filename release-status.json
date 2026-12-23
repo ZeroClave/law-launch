@@ -1,50 +1,56 @@
 {
-  "version": "v1.0.0",
-  "checked_at": "2026-12-22T13:48:33Z",
+  "version": "v1.1.0",
+  "checked_at": "2026-12-23T03:33:53Z",
   "run": {
     "conclusion": "success",
-    "head_sha": "b927db59b30be3fe3e971d7ce3d7a4085899f937",
-    "html_url": "https://github.com/ZeroClave/law-launch/actions/runs/51073438016",
-    "id": 51073438016,
+    "head_sha": "5f4adf6536b5179beec7338b096e46cac04287eb",
+    "html_url": "https://github.com/ZeroClave/law-launch/actions/runs/51238628302",
+    "id": 51238628302,
     "status": "completed"
   },
   "failed_steps": [],
   "release": {
-    "tag_name": "v1.0.0",
-    "html_url": "https://github.com/ZeroClave/law-launch/releases/tag/v1.0.0",
+    "tag_name": "v1.1.0",
+    "html_url": "https://github.com/ZeroClave/law-launch/releases/tag/v1.1.0",
     "draft": false,
     "prerelease": false,
-    "published_at": "2026-12-22T13:47:57Z",
+    "published_at": "2026-12-23T03:33:34Z",
     "assets": [
       {
-        "name": "redaction.png",
-        "size": 432079,
+        "name": "prompt.png",
+        "size": 348477,
         "state": "uploaded",
-        "digest": "sha256:dbd27414c6a990b0bb81efd760e4e1821e676b3b89ff262d6331b955cf345126"
+        "digest": "sha256:205147387813d54737f34e044d874384d2f9aaa2cd5df876c5d894b6cef69cd3"
+      },
+      {
+        "name": "redaction.png",
+        "size": 366256,
+        "state": "uploaded",
+        "digest": "sha256:8686ec6757cbadf2a8517319bb2ae7c80b25d5f54994c43a5f5007617f5f3a6c"
       },
       {
         "name": "restore.png",
-        "size": 263384,
+        "size": 301510,
         "state": "uploaded",
-        "digest": "sha256:c06311ee74c26970a087d5c4374097418668ef69fbc5a5b6d0a3626bb8175bfb"
+        "digest": "sha256:106e969d73210cc0b8f4317c4ff72c7bb6103f753113d309c1cf6b09e646268a"
       },
       {
         "name": "SHA256SUMS.txt",
         "size": 184,
         "state": "uploaded",
-        "digest": "sha256:5ed1869dd2ab7171bcf00b239d2f435a72fafffbbaf9a45ca46ef3e3e18db6b5"
+        "digest": "sha256:95ef12b665488674e1ba404bfd65011d0f44b3ab9a3f288df8558dcb4b74464f"
       },
       {
         "name": "ZeroClave-macOS-arm64.zip",
-        "size": 121232615,
+        "size": 121235501,
         "state": "uploaded",
-        "digest": "sha256:47ce7d943cdf06dc792bcd996d40fd59730687bcafd2401dde54d1c97dd76d39"
+        "digest": "sha256:b9a86b0a484e12cfcb78c109c6ab54afaf33cdf997955d0160bf44f2c0b8fa68"
       },
       {
         "name": "ZeroClave-Windows-x64.zip",
-        "size": 160522492,
+        "size": 160524819,
         "state": "uploaded",
-        "digest": "sha256:f262eb29439cce83337280c9cc5dc676d781d7a6f99c6522c5fffb91ec347720"
+        "digest": "sha256:e89ca97e35395c302ea7344aaee7c2f6ba2240dbcc180e74b1c4f7f2b267f4e4"
       }
     ]
   }
