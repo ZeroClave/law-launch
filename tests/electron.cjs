@@ -10,8 +10,8 @@ const JSZip = require('jszip');
 const offline = process.argv.includes('--offline');
 const customPath = process.argv.slice(2).find(arg => !arg.startsWith('--'));
 const executablePath = customPath ? path.resolve(customPath) : path.resolve(__dirname,
-  process.platform === 'win32' ? '../release/ZeroClave-win32-x64/ZeroClave.exe' :
-  '../release/ZeroClave.app/Contents/MacOS/ZeroClave');
+  '../release','v'+require('../electron/package.json').version,
+  process.platform === 'win32' ? 'ZeroClave-win32-x64/ZeroClave.exe' : 'ZeroClave.app/Contents/MacOS/ZeroClave');
 const sample = '测试材料，联系人王小明，联系邮箱 test@example.org。';
 
 async function syntheticDocx() {
@@ -80,8 +80,21 @@ async function verify(app) {
     console.log('PASS · 本机两页中文 PDF 预览、填入示例、点击前无检测、网络错误时不生成本地结果');
     return;
   }
+  const prompt = '请核对材料中的邮箱 test@example.org，并列出需要补充的证据。';
+  await el('source').fill(prompt);
+  await click('mask');
+  await el('masked').waitFor({state:'visible', timeout:40000});
+  const promptText = await el('masked').textContent();
+  const promptProof = await el('verification').textContent();
+  // The live model may label the same text differently (e.g. CODE or EMAIL).
+  // Assert exact token reuse by value, independently of the category label.
+  await click('showMap');
+  const email = await el('mapRows').evaluate(rows =>
+    [...rows.rows].find(row => row.cells[1].textContent === 'test@example.org')?.cells[0].textContent);
+  await page.keyboard.press('Escape');
+  assert(email && !promptText.includes('test@example.org'));
   await el('file').setInputFiles(await syntheticDocx());
-  await page.waitForFunction(() => document.getElementById('source').value !== '');
+  await page.waitForFunction(() => document.getElementById('documentTab').getAttribute('aria-pressed') === 'true');
   assert.equal(await el('source').inputValue(), sample);
   assert(await el('source').isEditable());
   assert(await el('mask').isEnabled());
@@ -102,15 +115,26 @@ async function verify(app) {
   const masked = await el('masked').textContent();
   assert.notEqual(masked, sample);
   assert.match(masked, /【[^】]+】/);
-  console.log(proof);
+  assert(masked.includes(email));
+  assert.notEqual(promptProof,proof);
+  assert(await el('copyAll').isEnabled());
+  await click('promptTab');
+  assert.equal(await el('source').inputValue(),prompt);
+  assert.equal(await el('masked').textContent(),promptText);
+  assert.equal(await el('verification').textContent(),promptProof);
+  console.log(promptProof,proof);
+  if (process.env.ZC_SCREENSHOT) {
+    await page.waitForTimeout(350);
+    await page.screenshot({path:process.env.ZC_SCREENSHOT,scale:'css'});
+  }
 
   await click('toRestore');
   const before = '  摘要\n\n';
   const after = '\n\t复核  \n';
-  await el('reply').fill(before + masked + after);
+  await el('reply').fill(before + promptText + '\n\n' + masked + after);
   await click('restore');
   await el('restored').waitFor({state:'visible'});
-  assert.equal(await el('restored').textContent(), before + sample + after);
+  assert.equal(await el('restored').textContent(), before + prompt + '\n\n' + sample + after);
   await click('newTask');
   await click('confirmClear');
   await el('source').waitFor({state:'visible'});
@@ -118,7 +142,7 @@ async function verify(app) {
   for (const id of ['masked','restored','verification']) assert.equal(await el(id).textContent(), '');
   for (const id of ['showMap','copyMasked','copyRestored']) assert(await el(id).isDisabled());
   assert.deepEqual(errors, []);
-  console.log('PASS · Electron 渲染进程隔离、DOCX 预览、真实检测、精确还原与任务清理');
+  console.log('PASS · Electron 提示词 + DOCX 真实检测、相同邮箱复用、混合还原与任务清理');
 }
 
 async function main() {

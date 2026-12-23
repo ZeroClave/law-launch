@@ -8,8 +8,12 @@ const assert = require('node:assert/strict');
 const repo = 'ZeroClave/law-launch';
 const version = 'v' + require('../electron/package.json').version;
 const api = 'repos/' + repo + '/releases';
-const files = ['release/ZeroClave-Windows-x64.zip', 'release/ZeroClave-macOS-arm64.zip',
-  'release/SHA256SUMS.txt', 'docs/images/redaction.png', 'docs/images/restore.png'];
+const releaseDir = path.join('release',version);
+const files = [
+  ...['ZeroClave-Windows-x64.zip','ZeroClave-macOS-arm64.zip','SHA256SUMS.txt']
+    .map(name => path.join(releaseDir,name)),
+  'docs/images/prompt.png','docs/images/redaction.png','docs/images/restore.png'
+];
 const digest = data => 'sha256:' + createHash('sha256').update(data).digest('hex');
 
 function publish(target, gh) {

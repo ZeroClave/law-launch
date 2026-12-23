@@ -12,6 +12,43 @@ const Redactor = (() => {
     ['地址', '带地址、住所地、住址等标签的地址'],
     ['案号', '带年份括号的常见法院案号']
   ];
+  // A task lives only in this window. Never reassign a token already copied by the user.
+  function createTask() {
+    const byValue = new Map(), byToken = new Map(), counters = new Map();
+    const task = {entries:[], hits:0, accept};
+    function accept(batch) {
+      if (!batch.hits) return batch;
+      const incoming = new Map(), added = [], nextCounters = new Map(counters);
+      for (const item of batch.entries) {
+        const {kind, value} = item;
+        let entry = byValue.get(value);
+        if (!entry) {
+          const index = (nextCounters.get(kind) ?? 0) + 1;
+          nextCounters.set(kind,index);
+          // Preserve the random suffix from this batch, but number entities across materials.
+          const token = item.token.replace(/_\d+_/, '_' + String(index).padStart(2,'0') + '_');
+          if (byToken.has(token)) throw new Error('占位符冲突，已保留原有映射，请重试。');
+          entry = {token,value,kind,count:0};
+          added.push(entry);
+        }
+        incoming.set(value,entry);
+      }
+      // Work with structured parts only. Never search and replace inside ordinary text.
+      const parts = batch.parts.map(part => typeof part === 'string' ? part : incoming.get(part.value));
+      const text = parts.map(part => typeof part === 'string' ? part : part.token).join('');
+      for (const entry of added) {
+        byToken.set(entry.token,entry);
+        byValue.set(entry.value,entry);
+        task.entries.push(entry);
+      }
+      for (const [kind,count] of nextCounters) counters.set(kind,count);
+      for (const item of batch.entries) incoming.get(item.value).count += item.count;
+      task.hits += batch.hits;
+      return {...batch,parts,text,entries:[...incoming.values()]};
+    }
+    return task;
+  }
+
   // The permissive scan is for warnings only. Never infer or repair a changed token.
   function restore(reply, task) {
     if (!task) throw new Error('请先脱敏原文，生成本次任务的映射。');
@@ -34,6 +71,6 @@ const Redactor = (() => {
     parts.push(reply.slice(cursor));
     return {hits, unknown, parts, text: parts.map(p => typeof p === 'string' ? p : p.value).join('')};
   }
-  return {limits, rules, restore};
+  return {limits, rules, restore, createTask};
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = Redactor;

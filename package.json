@@ -1,6 +1,6 @@
 {
   "name": "law-launch",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "ZeroClave 律所文本脱敏与回答还原桌面工具",
   "repository": "github:ZeroClave/law-launch",
@@ -11,6 +11,7 @@
     "build": "node electron/package.cjs",
     "build:web": "node scripts/build.cjs",
     "test": "node tests/electron-unit.cjs && node tests/engine.cjs && node tests/redact.cjs && node tests/detector.cjs",
+    "test:materials": "node tests/materials.cjs",
     "test:packages": "node tests/electron-win.cjs",
     "test:desktop": "node tests/electron.cjs --offline",
     "test:live": "node tests/electron.cjs",

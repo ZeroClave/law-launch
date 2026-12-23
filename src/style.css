@@ -187,3 +187,41 @@ th:last-child,td:last-child {text-align:right;width:52px}
   .transfer {font-size:12px; margin:0 0 12px}
 }
 .verification {color:var(--green);font-size:13px;overflow-wrap:anywhere;margin:-4px 0 14px;line-height:1.6}
+
+/* Keep material navigation separate from the mask / restore modes. */
+.materials,.materials-left,.materials-right,#materialTabs {display:flex;align-items:center;gap:8px;min-width:0}
+.materials {justify-content:space-between;margin:-3px 0 16px;gap:16px}
+.materials-left {flex:1}
+#materialTabs {overflow-x:auto;scrollbar-width:thin;gap:4px;background:#e9eef7;border-radius:10px;padding:4px}
+#materialTabs button {height:32px;padding:0 15px;color:#53647f;border-radius:7px}
+#materialTabs button[aria-pressed="true"] {color:var(--blue);background:white;box-shadow:0 1px 4px #182d591a;font-weight:600}
+#materialTabs button:hover {color:var(--blue)}
+#materialTabs .icon,.materials-right .icon {width:16px;height:16px}
+#materialTabs button.done::after,#materialTabs button.waiting::after {content:"";width:6px;height:6px;background:#15a482;border-radius:50%}
+#materialTabs button.waiting::after {background:#da932f}
+.materials-left>button {width:32px;height:32px;flex:none;color:#597196}
+.materials-left>button:hover {color:var(--blue);background:#e8eef9}
+.materials-right {gap:15px}
+#materialSummary {color:var(--sub);font-size:13px}
+#copyAll {height:34px;padding:0 13px;color:var(--blue);border-color:#c4d6fc;background:white;font-size:13px}
+#copyAll:disabled {background:transparent;color:#8696ac;border-color:#dce3ed}
+#copyAll:not(:disabled):hover {background:var(--soft)}
+#sourceTitle {min-width:0;flex:0 1 auto}
+#sourceTitle .icon,#inputPanel .actions {flex:none}
+#materialName {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(min-width:781px) {
+  #maskView .panel {height:clamp(368px,calc(100dvh - 351px),765px)}
+  #verification:not([hidden]) ~ #maskView .panel {height:clamp(348px,calc(100dvh - 391px),730px)}
+}
+@media(max-width:780px) {
+  .materials {gap:6px;margin:0 0 12px}
+  #materialSummary {display:none}
+  .materials-left {gap:3px}
+  #materialTabs button {height:29px;font-size:13px;gap:5px;padding:0 9px}
+  .materials-left>button {width:26px}
+  #copyAll {height:31px;padding:0 9px;font-size:12px}
+}
+@media(max-width:490px) {
+  #materialTabs .icon,#copyAll .icon {display:none}
+  #materialTabs button {padding:0 8px}
+}

@@ -6,7 +6,7 @@ const {build} = require('../scripts/build.cjs');
 const meta = require('./package.json');
 const root = path.resolve(__dirname,'..');
 const stage = path.join(__dirname,'.stage');
-const release = path.join(root,'release');
+const release = path.join(root,'release','v'+meta.version);
 
 function prepare() {
   // Package an explicit file list only, never the working tree or build toolchain.
@@ -61,7 +61,9 @@ async function packageTarget(tmp, platform) {
         'ZeroClave · Windows x64 免安装版','',
         '请先将 ZIP 完整解压到同一文件夹，再双击 ZeroClave.exe。',
         '请保留 resources、locales、DLL 等随附文件。无需另行安装 Node.js 或启动服务。','',
-        '点击“开始脱敏”时，预览框中的完整原文将通过 HTTPS 发送到 zeroclave.com 的公开检测接口。',
+        '在“提示词”中输入问题并脱敏。导入文档后再点击“开始脱敏”。可以分别复制，也可以合并复制。',
+        '同一任务中已识别的相同原文共享占位符，历史占位符仍可还原。更换案件时请新建任务。','',
+        '点击“开始脱敏”时，当前材料的完整原文将通过 HTTPS 发送到 zeroclave.com 的公开检测接口。',
         '请先使用虚构示例。文件解析、映射与回答还原均在本机完成。关闭应用会清除当前任务。'
       ].join('\r\n'));
     }

@@ -36,16 +36,16 @@ jobs:
         if: steps.source.outputs.ready == 'true'
         uses: actions/checkout@v6
         with:
-          ref: bad7666ccc181f0bf0f304bf9382cb953751c7af
+          ref: 81ecd983d369a449bbd68750c2d843348773ecc9
           path: downloads
           lfs: true
           persist-credentials: false
       - name: Check and stage previously tested archives
         if: steps.source.outputs.ready == 'true'
         run: |
-          mkdir -p release
-          cp "downloads/$VERSION/"{ZeroClave-Windows-x64.zip,ZeroClave-macOS-arm64.zip,SHA256SUMS.txt} release/
-          cd release
+          mkdir -p "release/$VERSION"
+          cp "downloads/$VERSION/"{ZeroClave-Windows-x64.zip,ZeroClave-macOS-arm64.zip,SHA256SUMS.txt} "release/$VERSION/"
+          cd "release/$VERSION"
           sha256sum -c SHA256SUMS.txt
           unzip -tq ZeroClave-Windows-x64.zip
           unzip -tq ZeroClave-macOS-arm64.zip
@@ -64,10 +64,10 @@ jobs:
           npm test
           npm run build
           npm run test:packages
-          codesign --verify --strict --deep release/ZeroClave.app
-          cd release
+          codesign --verify --strict --deep "release/$VERSION/ZeroClave.app"
+          cd "release/$VERSION"
           shasum -a 256 ZeroClave-Windows-x64.zip ZeroClave-macOS-arm64.zip > SHA256SUMS.txt
-      - name: Verify all five assets before publishing the draft
+      - name: Verify all six assets before publishing the draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/publish.cjs

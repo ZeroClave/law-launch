@@ -33,7 +33,11 @@ function fake(...args) {
   } else {
     assert.equal(resource,'repos/ZeroClave/law-launch/releases/42');
     if(verb==='PATCH') {
-      assert(args.includes('draft=false') && current.draft && current.assets.length===5);
+      assert(args.includes('draft=false') && current.draft && current.assets.length===6);
+      assert.deepEqual(current.assets.map(a=>a.name).sort(), [
+        'SHA256SUMS.txt','ZeroClave-Windows-x64.zip','ZeroClave-macOS-arm64.zip',
+        'prompt.png','redaction.png','restore.png'
+      ]);
       edits++;
       current.draft=false;
       current.published_at='test';

@@ -6,7 +6,8 @@ const path = require('node:path');
 const {createRequire} = require('node:module');
 const {pathToFileURL} = require('node:url');
 
-const release = path.resolve(__dirname, '../release');
+const meta = require('../electron/package.json');
+const release = path.resolve(__dirname,'../release','v'+meta.version);
 const win = path.join(release, 'ZeroClave-win32-x64');
 const macAsar = path.join(release, 'ZeroClave.app/Contents/Resources/app.asar');
 const electronRequire = createRequire(path.resolve(__dirname, '../electron/package.json'));
@@ -61,7 +62,7 @@ function codeFiles(asar, archive) {
   }
   const manifest = JSON.parse(files.get('package.json').toString('utf8'));
   assert.equal(manifest.main?.replace(/^\.\//,''), 'main.cjs', '程序入口不符');
-  assert.match(manifest.version, /^\d+\.\d+\.\d+/);
+  assert.equal(manifest.version,meta.version,'应用与源码版本不一致');
   assert.match(files.get('index.html').toString('utf8'), /<title>[^<]*ZeroClave/i);
   return files;
 }

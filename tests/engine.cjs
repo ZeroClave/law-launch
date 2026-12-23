@@ -51,3 +51,26 @@ assert.throws(() => restore('字'.repeat(limits.reply + 1), repeated), /超过/)
 assert.throws(() => mask('甲'.repeat(limits.matches + 1), new Set(), ['甲']), /过多/);
 assert.equal(roundTrip('字'.repeat(limits.source)).text.length, limits.source);
 console.log('PASS · 规则、重叠与重复项、原样还原、隔离、字符上限');
+
+// One task spans multiple materials and revisions. The server/worker outputs remain immutable.
+const tasks = require('../src/engine.js');
+const shared = tasks.createTask();
+const originalPrompt = '委托人：张三，电话：13800138000。';
+const originalDoc = '委托人：张三。被告：李四。';
+const promptBatch = mask(originalPrompt);
+const first = shared.accept(promptBatch);
+const second = shared.accept(mask(originalDoc));
+assert.equal(second.entries[0].token, first.entries[0].token);
+assert.notEqual(second.entries[1].token, first.entries[0].token);
+assert.match(second.entries[1].token, /姓名_02_/);
+assert.equal(promptBatch.entries[0].count,1);
+assert.equal(shared.entries.length,3);
+assert.equal(shared.entries[0].count,2);
+const other = shared.accept(mask('张三',new Set(),['张三']));
+assert.equal(other.text, first.entries[0].token);
+assert.equal(shared.accept(mask('普通文字')).hits,0);
+const combined = first.text+'\n\n'+second.text;
+assert.equal(restore(combined,shared).text,originalPrompt+'\n\n'+originalDoc);
+assert.equal(restore(combined,tasks.createTask()).text,combined);
+assert.equal(restore(combined,tasks.createTask()).unknown,4);
+console.log('PASS · 任务内同值复用、不同材料混合还原、不改写原检测结果、新任务隔离');

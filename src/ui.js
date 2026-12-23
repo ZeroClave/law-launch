@@ -21,7 +21,8 @@
     '请根据以上事实，列出起诉前需要准备的证据。'
   ].join('\n');
   let enabled = new Set(enabledByDefault), terms = [];
-  let task = null, result = null, dirty = false, restoring = false;
+  let task, materials, active, result = null, restoring = false;
+  let documentNumber = 1;
   let pending = null;
   let reading = false, importVersion = 0, timer, confirmAction;
 
@@ -83,27 +84,96 @@
     counter.classList.toggle('over', count > max);
     box.setAttribute('aria-invalid', String(count > max));
   }
+  function newMaterial(button) {
+    const item = {button, text:'', filename:'', masked:null, dirty:false};
+    button.onclick = () => selectMaterial(item);
+    return item;
+  }
+  function selectMaterial(item) {
+    if (reading || pending) return;
+    active = item;
+    source.value = item.text;
+    source.scrollTop = 0;
+    source.setSelectionRange(0,0);
+    output('masked', item.masked?.hits ? item.masked : null);
+    alertUser();
+    sourceState();
+    item.button.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  function addDocument() {
+    const button = document.createElement('button');
+    button.textContent = '文档 ' + (++documentNumber);
+    $('materialTabs').append(button);
+    const item = newMaterial(button);
+    materials.push(item);
+    return item;
+  }
+  function emptyDocument() {
+    if (active !== materials[0] && !active.text) return active;
+    return materials.slice(1).find(item => !item.text) || addDocument();
+  }
+  $('addDocument').onclick = () => {
+    selectMaterial(addDocument());
+    source.focus();
+  };
+  $('removeDocument').onclick = () => {
+    const item = active;
+    const remove = () => {
+      const at = materials.indexOf(item);
+      if (at < 2) return;
+      item.button.remove();
+      materials.splice(at,1);
+      selectMaterial(materials[at-1]);
+    };
+    if (!item.text) remove();
+    else ask('移除这份文档？','将移除这个标签的原文和结果。已经复制的占位符仍可在当前任务内还原。','移除文档', remove);
+  };
+  function materialState() {
+    const busy = reading || !!pending;
+    const used = materials.filter(item => item.text.trim());
+    const ready = used.filter(item => item.masked?.hits).length;
+    for (const item of materials) {
+      item.button.setAttribute('aria-pressed', String(item === active));
+      item.button.disabled = busy;
+      item.button.classList.toggle('done', !!item.masked?.hits);
+      item.button.classList.toggle('waiting', !!item.text.trim() && !item.masked?.hits);
+      const state = item.masked?.hits ? '已脱敏' : item.text ? '待处理' : '空白';
+      item.button.title = (item.filename || item.button.textContent) + ' · ' + state;
+      item.button.setAttribute('aria-label',item.button.title);
+    }
+    $('addDocument').disabled = $('removeDocument').disabled = busy;
+    $('removeDocument').hidden = materials.indexOf(active) < 2;
+    $('materialName').textContent = active.filename || '原文';
+    $('materialName').title = active.filename;
+    source.placeholder = active === materials[0] ? '输入提示词，或粘贴需要脱敏的文字…' : '粘贴文档正文，或选择本地文件…';
+    $('materialSummary').textContent = used.length > 1
+      ? '已脱敏 ' + ready + ' / ' + used.length + ' 份'
+      : task.hits ? '共享 ' + task.entries.length + ' 条映射' : '同一任务共享映射';
+    $('copyAll').disabled = busy || used.length < 2 || ready !== used.length;
+    $('copyAll').title = $('copyAll').disabled ? '至少两份材料分别脱敏后可合并复制' : '按提示词、文档的顺序复制，中间空一行';
+  }
+
   function note() {
     const hasMap = !!task?.hits;
     $('restoreMap').hidden = !restoring || !hasMap;
-    $('next').hidden = !restoring && (!hasMap || dirty);
+    $('next').hidden = !restoring && !hasMap;
     $('next').firstChild.textContent = restoring ? '返回原文脱敏' : '前往回答还原';
-    let message = '回答在本机还原。请保持本页打开，刷新或关闭将清除本次映射。';
+    let message = '提示词和文档分别脱敏，共用一张映射表。切换案件时请新建任务。';
     if (restoring) {
       if (!hasMap) message = '暂无可用映射。请先在「原文脱敏」中生成占位符。';
-      else if (dirty) message = '原文或设置已修改。这里仍使用上一次脱敏的映射。';
       else if (result) message = '请核对还原结果，其中可能含有敏感明文。';
       else message = '已保留 ' + task.entries.length + ' 条映射。请粘贴同一任务的回答，仅完整匹配的占位符会被还原。';
-    } else if (hasMap && !dirty) {
-      message = '请先检查有无漏脱。复制给 Codex 后保留本页，提醒它原样保留占位符。';
+    } else if (hasMap) {
+      message = active.masked?.hits ? '请复核后再复制。继续处理其他材料时，旧占位符仍可还原。' : '本任务的旧映射已保留。切换案件时请新建任务。';
     }
     $('noteText').textContent = message;
   }
   function switchTab(toRestore) {
     if (pending && toRestore) cancelRequest();
+    if (reading && toRestore) { importVersion++; setReading(false); }
     restoring = toRestore;
-    $('transfer').hidden = restoring;
-    $('verification').hidden = restoring || dirty || !task?.verification;
+    $('materials').hidden = $('transfer').hidden = restoring;
+    $('verification').hidden = restoring || !active.masked?.verification;
     $('toRestore').setAttribute('aria-pressed', String(restoring));
     $('toMask').setAttribute('aria-pressed', String(!restoring));
     $('settings').hidden = $('maskView').hidden = restoring;
@@ -127,7 +197,9 @@
   }
   function sourceState() {
     updateCount(source, limits.source);
-    const proof = !restoring && !dirty && !pending && task?.verification;
+    const {dirty, masked} = active;
+    materialState();
+    const proof = !restoring && !pending && masked?.verification;
     $('verification').hidden = !proof;
     $('verification').textContent = proof ?
       'ZeroClave 已返回 ' + proof.count + ' 处检测结果 · 模型 ' + proof.modelVersion + ' · 请求 ID ' + proof.requestId : '';
@@ -141,18 +213,18 @@
     $('importDoc').disabled = !!pending || reading;
     $('maskView').setAttribute('aria-busy', String(!!pending));
     $('showMap').disabled = !task?.hits;
-    $('copyMasked').disabled = !task?.hits || dirty || reading;
+    $('copyMasked').disabled = !masked?.hits || reading || !!pending;
     if (!restoring && tooLong) alertUser('原文超过 5 万字符，未截断。请将材料分段处理。');
-    if (!restoring && task && !dirty && !task.hits) alertUser(RedactionAPI.types ? '未生成替换项。请核对检测结果和替换类型，或选中原文中的漏项加入自定义词。' : '未命中已启用的规则。请检查原文，选中敏感内容加入自定义词后再脱敏。');
-    $('emptyMasked').hidden = !!task?.hits && !dirty;
-    $('emptyTitle').textContent = dirty ? '原文或设置已更改' : task ? '没有生成占位符' : '脱敏结果将在这里显示';
+    if (!restoring && masked && !masked.hits) alertUser(RedactionAPI.types ? '未生成替换项。请核对检测结果和替换类型，或选中原文中的漏项加入自定义词。' : '未命中已启用的规则。请检查原文，选中敏感内容加入自定义词后再脱敏。');
+    $('emptyMasked').hidden = !!masked?.hits;
+    $('emptyTitle').textContent = dirty ? '原文或设置已更改' : masked ? '没有生成占位符' : '脱敏结果将在这里显示';
     $('emptyHint').textContent = dirty
       ? (task.hits ? '请重新脱敏。此前的映射仍可用于回答还原。' : '请点击「开始脱敏」重新识别。')
-      : task ? '可选中原文中的敏感内容，加入自定义词' : '敏感信息将替换为可还原的占位符';
+      : masked ? '可选中原文中的敏感内容，加入自定义词' : '敏感信息将替换为可还原的占位符';
     $('mapCount').textContent = task?.hits ? ' (' + task.entries.length + ')' : '';
     const status = $('maskStatus');
-    status.classList.toggle('caution', !!task && !dirty && !task.hits);
-    status.textContent = dirty ? '等待重新脱敏' : !task ? '等待脱敏' : !task.hits ? '未识别到敏感信息' : '已替换 ' + task.hits + ' 处';
+    status.classList.toggle('caution', !!masked && !masked.hits);
+    status.textContent = dirty ? '等待重新脱敏' : !masked ? '等待脱敏' : !masked.hits ? '未识别到敏感信息' : '已替换 ' + masked.hits + ' 处';
     if (pending) {
       $('emptyTitle').textContent = RedactionAPI.types ? '正在请求 ZeroClave 检测' : '正在脱敏';
       $('emptyHint').textContent = '正在识别敏感信息并生成映射…';
@@ -170,16 +242,19 @@
     sourceState();
     alertUser(RedactionAPI.remote ? '已停止等待结果。已发出的请求可能仍在服务端处理。' : '已取消本次脱敏。');
   };
-  function invalidate() {
+  function invalidate(items = [active]) {
     cancelRequest();
-    if (task && !dirty) {
-      dirty = true;
-      output('masked', null);
+    active.text = source.value;
+    if (!active.text) active.filename = '';
+    for (const item of items) {
+      item.dirty = !!item.text && !!(item.masked || item.dirty);
+      item.masked = null;
     }
+    if (items.includes(active)) output('masked', null);
     alertUser();
     sourceState();
   }
-  source.oninput = invalidate;
+  source.oninput = () => invalidate();
   function replyState() {
     updateCount(reply, limits.reply);
     $('clearReply').hidden = !reply.value;
@@ -213,52 +288,44 @@
   }
   async function runMask() {
     if (pending || reading || restoring) return;
-    if (task && !dirty) {
+    if (active.masked) {
       scrollResult('masked');
       notify('原文和设置未变，已保留本次结果');
       return;
     }
     const request = new AbortController();
-    const original = source.value;
+    const item = active, original = source.value;
     pending = request;
     alertUser();
     sourceState();
     const timeout = setTimeout(() => request.abort(), 35000);
     let next;
     try {
-      next = await RedactionAPI.mask(original, enabled, terms, request.signal);
+      const batch = await RedactionAPI.mask(original, enabled, terms, request.signal);
+      if (pending !== request) return;
+      if (item !== active || source.value !== original) { invalidate(); return; }
+      if (request.signal.aborted) throw request.signal.reason;
+      next = task.accept(batch);
     } catch (e) {
       if (pending !== request) return;
       pending = null;
       sourceState();
       const reason = request.signal.aborted ? '处理超时，请稍后重试或分段处理。' : e.message;
-      alertUser(reason + (task?.hits ? ' 已保留上一次映射。' : ''));
+      alertUser(reason + (task?.hits ? ' 已保留本任务的全部映射。' : ''));
       return;
     } finally {
       clearTimeout(timeout);
     }
     if (pending !== request) return;
     pending = null;
-    if (source.value !== original) { invalidate(); return; }
-    sourceState();
-    if (!next.hits && task?.hits) {
-      alertUser('未识别到敏感信息，已保留上一次映射。请补充自定义词或调整设置。');
-      return;
-    }
-    task = next;
-    dirty = false;
-    reply.value = '';
-    resetAnswer();
+    item.masked = next;
+    item.dirty = false;
     alertUser();
-    output('masked', task.hits ? task : null);
+    output('masked', next.hits ? next : null);
     sourceState();
-    if (task.hits) scrollResult('masked');
+    if (next.hits) scrollResult('masked');
   }
-  $('mask').onclick = () => {
-    if ((dirty && task?.hits) || (reply.value && !task)) {
-      ask('生成新的脱敏结果？', '重新脱敏会替换原有映射并清空回答。此前复制的占位符将无法还原，请先完成旧回答的还原。', '重新脱敏', runMask);
-    } else runMask();
-  };
+  $('mask').onclick = runMask;
   $('restore').onclick = () => {
     try { result = Redactor.restore(reply.value, task); }
     catch (e) { alertUser(e.message); return; }
@@ -269,7 +336,7 @@
 
   function viewMap() {
     if (!task?.hits) return;
-    $('mapSummary').textContent = (dirty ? '上一次脱敏' : '本次脱敏') + '共 ' + task.entries.length + ' 条映射，替换 ' + task.hits + ' 处。含有明文，请勿分享。';
+    $('mapSummary').textContent = '本任务共 ' + task.entries.length + ' 条映射，累计替换 ' + task.hits + ' 处，包含此前版本。含有明文，请勿分享。';
     const rows = document.createDocumentFragment();
     for (const {token, value, count} of task.entries) {
       const row = document.createElement('tr');
@@ -312,9 +379,10 @@
     }
     $('termDialog').close();
     if (JSON.stringify(values) !== JSON.stringify(terms)) {
+      const changed = [...terms.filter(t => !values.includes(t)), ...values.filter(t => !terms.includes(t))];
       terms = values;
       settingsCount();
-      invalidate();
+      invalidate(materials.filter(item => changed.some(term => item.text.includes(term))));
       notify('已保存，点击「开始脱敏」后生效');
     }
   };
@@ -342,7 +410,8 @@
     if (values.join() !== [...enabled].join()) {
       enabled = new Set(values);
       settingsCount();
-      invalidate();
+      invalidate(materials);
+      notify('替换类型已更新，请重新脱敏各份材料。旧映射仍可还原。');
     }
   };
 
@@ -361,6 +430,7 @@
       try { copied = document.execCommand('copy'); } catch {}
       temp.remove();
       if (!copied) {
+        if (id === 'copyAll') { alertUser('合并复制失败，请分别复制各份脱敏结果。'); return; }
         const range = document.createRange();
         range.selectNodeContents($(id));
         getSelection().removeAllRanges();
@@ -369,9 +439,14 @@
         return;
       }
     }
-    notify(id === 'masked' ? '已复制脱敏正文，请保留本页' : '已复制还原结果，请妥善保管');
+    notify(id === 'copyAll' ? '已合并复制各份脱敏结果' : id === 'masked' ? '已复制脱敏正文，请保留本页' : '已复制还原结果，请妥善保管');
   }
-  $('copyMasked').onclick = () => { if (!dirty && task?.hits) copy(task, 'masked'); };
+  $('copyMasked').onclick = () => { if (active.masked?.hits) copy(active.masked, 'masked'); };
+  $('copyAll').onclick = () => {
+    const used = materials.filter(item => item.text.trim());
+    if (reading || pending || used.length < 2 || used.some(item => !item.masked?.hits)) return;
+    copy({text:used.map(item => item.masked.text).join('\n\n')}, 'copyAll');
+  };
   $('copyRestored').onclick = () => copy(result, 'restored');
 
   function setReading(busy) {
@@ -391,22 +466,23 @@
         onProgress(message) { if (version === importVersion) $('loading').textContent = message; }
       });
       if (version !== importVersion) return;
-      source.value = text;
-      source.scrollTop = 0;
-      invalidate();
+      const item = emptyDocument();
+      item.text = text;
+      item.filename = file.name;
+      setReading(false);
+      selectMaterial(item);
       notify('已提取文字，请对照原件核对内容和顺序');
     } catch (e) {
       if (version === importVersion) alertUser(e.message);
     } finally {
-      if (version === importVersion) setReading(false);
+      if (version === importVersion && reading) setReading(false);
     }
   }
   function importFiles(files) {
     if (files.length === 0 || reading || pending) return;
     if (files.length !== 1) return alertUser('一次只能导入一份文件。');
     const file = files[0];
-    if (source.value) ask('替换当前原文？', '成功读取文件后将替换输入框中的文字，原有映射会保留到下一次脱敏。', '导入文件', () => readFile(file));
-    else readFile(file);
+    readFile(file);
   }
   $('dropZone').onclick = $('importDoc').onclick = () => $('file').click();
   $('file').onchange = () => { importFiles($('file').files); $('file').value = ''; };
@@ -425,8 +501,15 @@
   function clearAll() {
     cancelRequest();
     importVersion++;
-    task = result = null;
-    dirty = false;
+    task = Redactor.createTask();
+    result = null;
+    documentNumber = 1;
+    $('materialTabs').replaceChildren($('promptTab'), $('documentTab'));
+    materials = [newMaterial($('promptTab')), newMaterial($('documentTab'))];
+    active = materials[0];
+    $('materialTabs').scrollLeft = 0;
+    $('loading').textContent = '';
+    $('mapSummary').textContent = '';
     terms = [];
     enabled = new Set(enabledByDefault);
     source.value = reply.value = $('term').value = $('file').value = '';
@@ -439,10 +522,10 @@
     settingsCount();
   }
   $('newTask').onclick = () => {
-    if (!source.value && !reply.value && !terms.length && !task && !reading) {
+    if (!materials.some(item => item.text) && !reply.value && !terms.length && !task.hits && !reading) {
       clearAll(); source.focus(); return;
     }
-    ask('新建任务？', '将清空原文、回答、自定义词和全部映射。旧任务的占位符将无法还原，剪贴板中的内容不受影响。', '确认新建', () => {
+    ask('新建任务？', '将清空提示词、所有文档、回答、自定义词和全部历史映射。旧任务的占位符将无法还原，剪贴板中的内容不受影响。', '确认新建', () => {
       clearAll(); source.focus(); notify('已新建任务');
     });
   };

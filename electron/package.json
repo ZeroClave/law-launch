@@ -1,7 +1,7 @@
 {
   "name": "zeroclave-redactor",
   "productName": "ZeroClave",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "ZeroClave 文本脱敏与还原",
   "private": true,
   "main": "main.cjs",

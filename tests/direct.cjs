@@ -33,14 +33,17 @@ async function main() {
     });
     await page.goto(pathToFileURL(path.resolve(__dirname,'../ZeroClave.html')).href);
     const fill = text=>page.fill('#source',text);
-    const wait = () => page.waitForFunction(()=>document.getElementById('maskView').getAttribute('aria-busy')==='false');
+    const mask = async () => {
+      await page.click('#mask');
+      assert(await page.isHidden('#warning'));
+      await page.waitForFunction(()=>document.getElementById('maskView').getAttribute('aria-busy')==='false');
+    };
     await fill(sample);
     await page.click('#addTerm');
     await page.fill('#term','云帆\n不在原文的词');
     await page.click('#saveTerm');
     assert.equal(requests.length,0);
-    await page.click('#mask');
-    await wait();
+    await mask();
     assert.equal(requests.length,1);
     const req = requests[0];
     assert.equal(req.method(),'POST');
@@ -52,17 +55,30 @@ async function main() {
     const masked = await page.textContent('#masked');
     // The unmarked phone number must not be silently matched by an offline rule.
     assert.match(masked,/^😀(【姓名[^】]+】) 13800138000，【自定义[^】]+】。\1$/u);
+    const [name, term] = await page.locator('#masked mark').allTextContents();
     await page.click('#toRestore');
     await page.fill('#reply','\n'+masked+'\n');
     await page.click('#restore');
     assert.equal(await page.textContent('#restored'),'\n'+sample+'\n');
     assert.equal(requests.length,1);
     await page.click('#toMask');
+    const followup = '😀AzurePine 和 BirchLake';
+    await fill(followup);
+    await mask();
+    assert.equal(requests.length,2);
+    const second = requests[1];
+    const {id:nextId,revision:nextRevision} = second.postDataJSON().texts[0];
+    assert.deepEqual(second.postDataJSON(),{texts:[{id:nextId,revision:nextRevision,text:followup}]});
+    assert(!second.headers().authorization && !second.headers().cookie);
+    assert((await page.textContent('#verification')).includes(second.headers()['x-request-id']));
+    const next = await page.textContent('#masked');
+    const tokens = await page.locator('#masked mark').allTextContents();
+    assert.equal(tokens.length,2);
+    assert.equal(tokens[0],name);
+    assert(!masked.includes(tokens[1]));
     for (mode of ['partial','network','empty']) {
       await fill(sample + mode);
-      await page.click('#mask');
-      await page.click('#confirmClear');
-      await wait();
+      await mask();
       if (mode !== 'empty') {
         assert(await page.isDisabled('#copyMasked'));
         assert.equal(await page.textContent('#masked'),'');
@@ -71,12 +87,21 @@ async function main() {
       } else {
         const output = await page.textContent('#masked');
         assert(output.includes('AzurePine') && output.includes('13800138000') && !output.includes('云帆'));
+        assert.deepEqual(await page.locator('#masked mark').allTextContents(),[term]);
         assert.match(await page.textContent('#verification'),/0 处/);
       }
     }
-    assert.equal(requests.length,4);
+    await page.click('#toRestore');
+    assert.equal(await page.inputValue('#reply'),'\n'+masked+'\n');
+    assert.equal(await page.textContent('#restored'),'\n'+sample+'\n');
+    const unknown = name.replace('】','X】');
+    await page.fill('#reply',[masked,next,unknown].join('\n'));
+    await page.click('#restore');
+    assert.equal(await page.textContent('#restored'),[sample,followup,unknown].join('\n'));
+    assert.deepEqual(await page.locator('#restored mark.unknown').allTextContents(),[unknown]);
+    assert.equal(requests.length,5);
     assert.deepEqual(errors,[]);
-    console.log('PASS · 直连页模拟响应，精确使用返回位置与自定义词，显示请求 ID，失败无正则降级');
+    console.log('PASS · 直连模拟、精确使用返回位置与自定义词、跨轮复用和还原、请求 ID、失败无正则降级');
   } finally {await browser.close();}
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});
