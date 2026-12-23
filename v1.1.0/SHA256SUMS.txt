@@ -1,0 +1,2 @@
+e89ca97e35395c302ea7344aaee7c2f6ba2240dbcc180e74b1c4f7f2b267f4e4  ZeroClave-Windows-x64.zip
+b9a86b0a484e12cfcb78c109c6ab54afaf33cdf997955d0160bf44f2c0b8fa68  ZeroClave-macOS-arm64.zip
